@@ -1,6 +1,6 @@
 ---
 title: "Multi-Agent Blocks"
-description: "Small building blocks for multi-agent workflows: aggregate concurrent runs, run a single agent safely, and look up agents by name or id"
+description: "Small building blocks for multi-agent workflows: aggregate concurrent runs and look up agents by name"
 icon: "cubes"
 ---
 
@@ -11,12 +11,11 @@ icon: "cubes"
 | Function | What it does |
 |---|---|
 | `aggregate` | Run a list of agents concurrently on the same task, then synthesize via an aggregator agent |
-| `run_agent` | Run a single agent with argument validation and error wrapping |
 | `find_agent_by_name` | Look up an agent by `.agent_name` in a list |
 | `return_all_agent_names` | Return every agent's `.agent_name` |
 | `check_duplicate_agent_names` | Raise `ValueError` when two agents in a list share a name |
 
-`aggregate`, `run_agent`, and `find_agent_by_name` are exported from the top-level `swarms` package. The rest must be imported from `swarms.structs.ma_blocks`, except `check_duplicate_agent_names`, which lives in `swarms.structs.ma_utils`.
+`aggregate` and `find_agent_by_name` are exported from the top-level `swarms` package. The rest must be imported from `swarms.structs.ma_blocks`, except `check_duplicate_agent_names`, which lives in `swarms.structs.ma_utils`.
 
 Reach for these when you want quick composability — a function call instead of `ConcurrentWorkflow(...).run(...)`.
 
@@ -64,42 +63,6 @@ def aggregate(
 3. A new `Aggregator` agent runs with `AGGREGATOR_SYSTEM_PROMPT` and `output_type="final"`. It receives the worker turns as separate chat messages, each labelled with the worker's name, plus an instruction to write a ~3,000-word synthesis.
 4. The aggregator's response is appended to the conversation.
 5. The conversation, one turn per worker plus the aggregator's turn, is returned formatted per `type`.
-
-## run_agent()
-
-Run a single agent on a task with type-checking and error wrapping. Thin convenience over `agent.run(task)`.
-
-```python
-def run_agent(
-    agent: Agent,
-    task: str,
-    type: HistoryOutputType = "all",
-    *args,
-    **kwargs,
-)
-```
-
-<ParamField path="agent" type="Agent" required>
-  Must be an instance of `swarms.structs.agent.Agent`.
-</ParamField>
-
-<ParamField path="task" type="str" required>
-  Task passed to the agent.
-</ParamField>
-
-<ParamField path="type" type="HistoryOutputType" default='"all"'>
-  Accepted but not currently consumed beyond the call — present for API parity with `aggregate`.
-</ParamField>
-
-**Raises:**
-
-| Exception | Condition |
-|---|---|
-| `ValueError` | `agent` or `task` is `None` |
-| `TypeError` | `agent` is not an `Agent` instance |
-| `RuntimeError` | Any exception raised by `agent.run()` is wrapped and re-raised |
-
-**Returns:** Whatever `agent.run(task)` returns.
 
 ## find_agent_by_name()
 
@@ -214,10 +177,12 @@ for message in result:
 
 The returned value is the full conversation — three analyst responses plus the aggregator's synthesis. With `type="dict"` it is a list of message dicts with `role` and `content` keys.
 
-### Safe Single-Agent Run
+### Single-Agent Run
+
+`run_agent` was removed from `ma_blocks` and from the top-level `swarms` package, so `from swarms import run_agent` raises `ImportError`. Use [`run_single_agent`](/api/multi-agent-execution-utilities) instead. It calls `agent.run(task)` directly: it does not check the agent's type and does not wrap errors in `RuntimeError`.
 
 ```python
-from swarms import Agent, run_agent
+from swarms import Agent, run_single_agent
 
 agent = Agent(
     agent_name="Drafter",
@@ -225,10 +190,8 @@ agent = Agent(
     max_loops=1,
 )
 
-# Raises TypeError if the first argument isn't an Agent
-result = run_agent(agent, "Write a release-note bullet for the v12.1 streaming API")
+result = run_single_agent(agent, "Write a release-note bullet for the v12.1 streaming API")
 ```
-
 ### Look Up an Agent by Name
 
 ```python
